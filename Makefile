@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := help
 
-.PHONY: help import editor test smoke start check lint-comments
+.PHONY: help import editor test smoke start check lint-comments screenshots package
 
 HELP_WIDTH := 16
 GODOT ?= godot
@@ -10,6 +10,10 @@ START_FRAMES := 120
 SMOKE_TIMEOUT := 90
 TEST_TIMEOUT := 300
 OWN_CODE := addons/md_preview addons/md_preview_smoke tests
+VERSION = $(shell sed -n 's/^version="\(.*\)"/\1/p' addons/md_preview/plugin.cfg)
+PACKAGE_NAME := markdown-mermaid-preview
+SCREENSHOT_SIZE := 1600x1000
+SCREENSHOT_DIR := docs/images
 
 ##@ Help
 
@@ -104,3 +108,33 @@ lint-comments: ## Fail if a GDScript file contains comments
 ##? Does     Runs lint-comments, start, test and smoke in that order.
 ##? Usage    make check
 check: lint-comments start test smoke ## Run every check
+
+##@ Release
+
+##? Needs    Refresh the README screenshots after a visual change.
+##? Does     Opens the editor three times, in English, on the samples (split
+##?          view, diagrams in preview-only mode, stacked view), saves a
+##?          screenshot each time in docs/images/ and closes the editor. A
+##?          window shows on screen for a few seconds each time.
+##? Usage    make screenshots
+screenshots: ## Regenerate the README screenshots
+	@MD_PREVIEW_SCREENSHOT=$(CURDIR)/$(SCREENSHOT_DIR)/split.png MD_PREVIEW_SCREENSHOT_MODE=split \
+		$(GODOT) --language en --path . --editor --resolution $(SCREENSHOT_SIZE)
+	@MD_PREVIEW_SCREENSHOT=$(CURDIR)/$(SCREENSHOT_DIR)/diagrams.png MD_PREVIEW_SCREENSHOT_MODE=preview \
+		MD_PREVIEW_SCREENSHOT_FILE=diagrams.md MD_PREVIEW_SCREENSHOT_ANCHOR=sequence \
+		$(GODOT) --language en --path . --editor --resolution $(SCREENSHOT_SIZE)
+	@MD_PREVIEW_SCREENSHOT=$(CURDIR)/$(SCREENSHOT_DIR)/stacked.png MD_PREVIEW_SCREENSHOT_MODE=stacked \
+		MD_PREVIEW_SCREENSHOT_ANCHOR=tables \
+		$(GODOT) --language en --path . --editor --resolution $(SCREENSHOT_SIZE)
+
+##? Needs    The archive to attach to a release or to upload to the Asset
+##?          Store, with the plugin only.
+##? Does     Builds dist/markdown-mermaid-preview-<version>.zip from the
+##?          last commit with git archive: files marked export-ignore in
+##?          .gitattributes (tests, samples, docs, dev tools) are left out.
+##?          Uncommitted changes are not included.
+##? Usage    make package
+package: ## Build the release archive from the last commit
+	@mkdir -p dist
+	@git archive --format=zip --prefix=$(PACKAGE_NAME)-$(VERSION)/ -o dist/$(PACKAGE_NAME)-$(VERSION).zip HEAD
+	@echo "dist/$(PACKAGE_NAME)-$(VERSION).zip"

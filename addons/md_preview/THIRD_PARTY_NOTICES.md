@@ -1,6 +1,6 @@
 # Third-party notices
 
-The plugin ships the following files under `addons/md_preview/vendor/`. They
+The plugin ships the following files under `vendor/`. They
 are read by the plugin and sent to a local headless browser; Godot does not
 import them (the folder has a `.gdignore`).
 
@@ -11,13 +11,13 @@ import them (the folder has a `.gdignore`).
 
 Font Awesome is used for the `fa:fa-<icon>` syntax of Mermaid diagrams.
 
-`addons/md_preview/markdown/html_entities.txt` lists the HTML named character
+`markdown/html_entities.txt` lists the HTML named character
 references, generated from the [WHATWG HTML standard](https://html.spec.whatwg.org/entities.json)
 (CC BY 4.0, © WHATWG).
 
 ## Development only
 
-Not part of the plugin and excluded from release archives:
+Used to develop the plugin, in its repository only, not in release archives:
 
 | Component | Version | License |
 |---|---|---|

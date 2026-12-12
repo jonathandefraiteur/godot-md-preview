@@ -36,7 +36,7 @@ func _enter_tree() -> void:
 	var script_editor: ScriptEditor = EditorInterface.get_script_editor()
 	_bridge = ScriptEditorBridge.new(script_editor)
 	if not _bridge.is_supported():
-		push_warning("Markdown Preview: the script editor layout of this Godot version is not supported.")
+		push_warning("Markdown & Mermaid Preview: the script editor layout of this Godot version is not supported.")
 		return
 	_register_settings()
 	_renderer = MermaidRenderer.new()
@@ -107,7 +107,7 @@ func _on_web_link(url: String) -> void:
 
 func _on_file_link(path: String, anchor: String) -> void:
 	if not FileAccess.file_exists(path):
-		push_warning("Markdown Preview: %s does not exist." % path)
+		push_warning("Markdown & Mermaid Preview: %s does not exist." % path)
 		return
 	var extension: String = path.get_extension().to_lower()
 	if SCENE_EXTENSIONS.has(extension):
