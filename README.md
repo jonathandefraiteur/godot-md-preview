@@ -1,10 +1,10 @@
 # Markdown & Mermaid Preview for Godot
 
+![Markdown & Mermaid Preview: read and write your docs in the Godot script editor, with every Mermaid diagram rendered live](docs/images/featured.png)
+
 Live preview of Markdown files right in the Godot script editor, with
 [Mermaid](https://mermaid.js.org/) diagrams rendered by the real Mermaid
 library: every diagram type, Font Awesome icons included.
-
-![Markdown source and its preview side by side in the Godot script editor](docs/images/split.png)
 
 ## Features
 
@@ -26,6 +26,8 @@ library: every diagram type, Font Awesome icons included.
 - **Indentation kept**: Godot converts indentation when it saves open files
   (on save, when running the game, when closing). The plugin keeps the spaces
   of Markdown files and the tabs of fenced code blocks.
+
+![Markdown source and its preview side by side in the Godot script editor](docs/images/split.png)
 
 ![Mermaid diagrams in preview-only mode](docs/images/diagrams.png)
 
