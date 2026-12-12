@@ -43,6 +43,10 @@ func tabs() -> TabContainer:
 	return _tabs
 
 
+func editor_column() -> Control:
+	return _tabs.get_parent() as Control
+
+
 func current_markdown_path() -> String:
 	var path: String = _path_of_tab(_tabs.current_tab)
 	return path if is_markdown(path) else ""

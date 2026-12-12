@@ -43,8 +43,10 @@ diagrams. Links open web pages in the browser, project files in the editor
 1. Copy `addons/md_preview` into your project.
 2. Enable **Markdown Preview** in *Project > Project Settings > Plugins*.
 3. Open a `.md` file from the FileSystem dock: the preview appears to the
-   right of the editor. The **Preview** button in the script editor menu
-   shows or hides it, and the choice is remembered per project.
+   right of the editor. Three buttons in the script editor menu choose the
+   view: **source only**, **split** and **preview only**. Clicking **split**
+   again stacks the preview below the source, and back. Drag the separator to
+   resize the preview. The view and the sizes are remembered per project.
 
 ### Editor settings
 

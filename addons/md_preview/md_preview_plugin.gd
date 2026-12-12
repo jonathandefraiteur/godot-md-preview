@@ -7,11 +7,13 @@ const PreviewPanel := preload("res://addons/md_preview/preview/preview_panel.gd"
 const MermaidRenderer := preload("res://addons/md_preview/mermaid/mermaid_renderer.gd")
 const PreviewStyle := preload("res://addons/md_preview/preview/preview_style.gd")
 const PreviewWidthKeeper := preload("res://addons/md_preview/editor/preview_width_keeper.gd")
+const PreviewLayout := preload("res://addons/md_preview/editor/preview_layout.gd")
+const ViewModeBar := preload("res://addons/md_preview/editor/view_mode_bar.gd")
 const SCENE_EXTENSIONS: PackedStringArray = ["tscn", "scn"]
 const RESOURCE_EXTENSIONS: PackedStringArray = ["gd", "tres", "res", "gdshader"]
 const METADATA_SECTION: String = "md_preview"
-const METADATA_VISIBLE: String = "preview_visible"
-const TOGGLE_NAME: StringName = &"MarkdownPreviewToggle"
+const METADATA_MODE: String = "view_mode"
+const METADATA_STACKED: String = "stacked"
 const RENDERER_NAME: StringName = &"MarkdownPreviewMermaidRenderer"
 const SETTING_BROWSER_PATH: String = "markdown_preview/mermaid/browser_path"
 const SETTING_RENDER_SCALE: String = "markdown_preview/mermaid/render_scale"
@@ -23,7 +25,8 @@ const DARK_LUMINANCE: float = 0.5
 var _bridge: ScriptEditorBridge
 var _tracker: MarkdownDocumentTracker
 var _panel: PreviewPanel
-var _toggle: Button
+var _modes: ViewModeBar
+var _layout: PreviewLayout
 var _renderer: MermaidRenderer
 var _width_keeper: PreviewWidthKeeper
 var _pending_anchor: Dictionary = {}
@@ -51,16 +54,16 @@ func _enter_tree() -> void:
 	_panel.file_link_activated.connect(_on_file_link)
 	_panel.web_link_activated.connect(_on_web_link)
 	EditorInterface.get_base_control().theme_changed.connect(_apply_style)
-	_toggle = Button.new()
-	_toggle.name = TOGGLE_NAME
-	_toggle.text = "Preview"
-	_toggle.tooltip_text = "Show or hide the Markdown preview."
-	_toggle.toggle_mode = true
-	_toggle.flat = true
-	_toggle.button_pressed = _is_preview_wanted()
-	_toggle.visible = false
-	_toggle.toggled.connect(_on_toggled)
-	_bridge.menu_bar().add_child(_toggle)
+	_layout = PreviewLayout.new()
+	_layout.setup(_bridge.split(), _bridge.editor_column(), _bridge.tabs(), _panel, _width_keeper)
+	add_child(_layout)
+	_modes = ViewModeBar.new()
+	_modes.visible = false
+	_modes.mode = _saved_mode()
+	_modes.stacked = EditorInterface.get_editor_settings().get_project_metadata(METADATA_SECTION, METADATA_STACKED, false)
+	_modes.set_icons(EditorInterface.get_editor_theme())
+	_modes.mode_changed.connect(_on_mode_changed)
+	_bridge.menu_bar().add_child(_modes)
 	_tracker = MarkdownDocumentTracker.new()
 	_tracker.setup(_bridge, script_editor)
 	_tracker.document_shown.connect(_on_document_shown)
@@ -77,19 +80,22 @@ func _exit_tree() -> void:
 	var base: Control = EditorInterface.get_base_control()
 	if base.theme_changed.is_connected(_apply_style):
 		base.theme_changed.disconnect(_apply_style)
-	for node: Node in [_width_keeper, _tracker, _panel, _toggle, _renderer]:
+	if _layout != null:
+		_layout.restore()
+	for node: Node in [_layout, _width_keeper, _tracker, _panel, _modes, _renderer]:
 		if node != null and is_instance_valid(node):
 			node.queue_free()
 	_tracker = null
 	_panel = null
-	_toggle = null
+	_modes = null
+	_layout = null
 	_renderer = null
 
 
 func _on_document_shown(path: String, text: String) -> void:
 	_panel.show_document(path, text)
-	_toggle.visible = true
-	_panel.visible = _toggle.button_pressed
+	_modes.visible = true
+	_layout.apply(_modes.mode, _modes.stacked, true)
 	if _pending_anchor.get("path", "") == path:
 		_panel.scroll_to_anchor.call_deferred(_pending_anchor["anchor"])
 	_pending_anchor = {}
@@ -122,6 +128,8 @@ func _apply_style() -> void:
 	var theme: Theme = EditorInterface.get_editor_theme()
 	var error_color: Color = theme.get_color("error_color", "Editor") if theme.has_color("error_color", "Editor") else Color.RED
 	_panel.setup(_renderer, style, error_color)
+	if _modes != null:
+		_modes.set_icons(EditorInterface.get_editor_theme())
 
 
 func _on_document_changed(path: String, text: String) -> void:
@@ -129,13 +137,15 @@ func _on_document_changed(path: String, text: String) -> void:
 
 
 func _on_document_hidden() -> void:
-	_toggle.visible = false
-	_panel.visible = false
+	_modes.visible = false
+	_layout.apply(_modes.mode, _modes.stacked, false)
 
 
-func _on_toggled(pressed: bool) -> void:
-	EditorInterface.get_editor_settings().set_project_metadata(METADATA_SECTION, METADATA_VISIBLE, pressed)
-	_panel.visible = pressed and not _tracker.current_path().is_empty()
+func _on_mode_changed(mode: ViewModeBar.Mode, stacked: bool) -> void:
+	var settings: EditorSettings = EditorInterface.get_editor_settings()
+	settings.set_project_metadata(METADATA_SECTION, METADATA_MODE, int(mode))
+	settings.set_project_metadata(METADATA_SECTION, METADATA_STACKED, stacked)
+	_layout.apply(mode, stacked, not _tracker.current_path().is_empty())
 
 
 func _on_settings_changed() -> void:
@@ -150,8 +160,9 @@ func _on_settings_changed() -> void:
 		_panel.refresh()
 
 
-func _is_preview_wanted() -> bool:
-	return EditorInterface.get_editor_settings().get_project_metadata(METADATA_SECTION, METADATA_VISIBLE, true)
+func _saved_mode() -> ViewModeBar.Mode:
+	var saved: int = EditorInterface.get_editor_settings().get_project_metadata(METADATA_SECTION, METADATA_MODE, int(ViewModeBar.Mode.SPLIT))
+	return saved as ViewModeBar.Mode if saved >= 0 and saved < ViewModeBar.Mode.size() else ViewModeBar.Mode.SPLIT
 
 
 func _register_settings() -> void:

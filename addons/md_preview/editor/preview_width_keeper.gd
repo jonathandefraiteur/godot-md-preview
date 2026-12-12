@@ -34,7 +34,7 @@ func _exit_tree() -> void:
 
 
 func place() -> void:
-	if not _panel.visible or _split.size.x <= 0.0:
+	if not _panel.visible or _panel.get_parent() != _split or _split.size.x <= 0.0:
 		return
 	var offsets: PackedInt32Array = _split.split_offsets
 	var panel_index: int = _panel.get_index()
@@ -52,7 +52,7 @@ func place() -> void:
 
 
 func _on_dragged(_offset: int) -> void:
-	if _placing or not _panel.visible:
+	if _placing or not _panel.visible or _panel.get_parent() != _split:
 		return
 	_save_width.call_deferred()
 

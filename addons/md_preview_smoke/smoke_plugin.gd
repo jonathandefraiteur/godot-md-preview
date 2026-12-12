@@ -8,7 +8,11 @@ const FEATURES_FILE: String = "features.md"
 const FEATURES_BLOCKS: int = 22
 const DIAGRAM_COUNT: int = 22
 const DIAGRAM_TIMEOUT_SECONDS: float = 60.0
+const MODE_SOURCE: int = 0
+const MODE_SPLIT: int = 1
+const MODE_PREVIEW: int = 2
 const STATUS_PENDING: int = 0
+const SCREENSHOT_MODES: Dictionary = {"source": 0, "split": 1, "stacked": 1, "preview": 2}
 const STATUS_READY: int = 1
 const STATUS_FAILED: int = 2
 const STARTUP_SECONDS: float = 2.0
@@ -31,6 +35,10 @@ func _screenshot(output: String, file_name: String) -> void:
 	await get_tree().create_timer(STARTUP_SECONDS).timeout
 	var panel: Control = EditorInterface.get_script_editor().find_child("MarkdownPreviewPanel", true, false) as Control
 	EditorInterface.set_main_screen_editor("Script")
+	var modes: Control = EditorInterface.get_script_editor().find_child("MarkdownPreviewModes", true, false) as Control
+	var mode_name: String = OS.get_environment("MD_PREVIEW_SCREENSHOT_MODE")
+	if modes != null:
+		modes.call("select", SCREENSHOT_MODES.get(mode_name, MODE_SPLIT), mode_name == "stacked")
 	await _open(file_name if not file_name.is_empty() else FEATURES_FILE)
 	var deadline: int = Time.get_ticks_msec() + int(DIAGRAM_TIMEOUT_SECONDS * 1000.0)
 	while panel != null and panel.call("diagram_count", STATUS_PENDING) > 0 and Time.get_ticks_msec() < deadline:
@@ -50,18 +58,22 @@ func _run() -> void:
 	await get_tree().create_timer(STARTUP_SECONDS).timeout
 	var script_editor: ScriptEditor = EditorInterface.get_script_editor()
 	var panel: Control = script_editor.find_child("MarkdownPreviewPanel", true, false) as Control
-	var toggle: Button = script_editor.find_child("MarkdownPreviewToggle", true, false) as Button
+	var modes: Control = script_editor.find_child("MarkdownPreviewModes", true, false) as Control
 	_check(panel != null, "the preview panel is added to the script editor")
-	_check(toggle != null, "the preview toggle is added to the script editor menu")
-	if panel == null or toggle == null:
+	_check(modes != null, "the view mode buttons are added to the script editor menu")
+	if panel == null or modes == null:
 		_finish()
 		return
+	var tabs: Control = script_editor.find_children("*", "TabContainer", true, false).filter(func(node: Node) -> bool: return node.get_parent().get_parent() is SplitContainer).front()
+	var column: Control = tabs.get_parent() as Control
+	var split: Control = column.get_parent() as Control
+	modes.call("select", MODE_SPLIT, false)
 	await _open(TEXT_FILE)
 	_check(not panel.visible, "the panel is hidden while a non-Markdown file is open")
+	_check(not modes.visible, "the view mode buttons are hidden for a non-Markdown file")
 
 	await _open(MARKDOWN_FILE)
-	_check(panel.visible, "the panel shows when a Markdown file is open")
-	_check(toggle.visible, "the toggle shows when a Markdown file is open")
+	_check(panel.visible and modes.visible, "the panel and the view mode buttons show for a Markdown file")
 	_check(panel.call("displayed_text").contains("Hello"), "the panel displays the file content")
 
 	var code_edit: CodeEdit = script_editor.get_current_editor().get_base_editor() as CodeEdit
@@ -70,17 +82,24 @@ func _run() -> void:
 	await get_tree().create_timer(EDIT_WAIT_SECONDS).timeout
 	_check(panel.call("displayed_text").contains("Smoke edit."), "the panel follows unsaved edits")
 
-	toggle.button_pressed = false
-	_check(not panel.visible, "the toggle hides the panel")
-	toggle.button_pressed = true
-	_check(panel.visible, "the toggle shows the panel again")
+	(modes.call("button", MODE_SOURCE) as Button).pressed.emit()
+	_check(not panel.visible and column.visible, "source mode shows only the source")
+	(modes.call("button", MODE_PREVIEW) as Button).pressed.emit()
+	_check(panel.visible and not column.visible, "preview mode shows only the preview")
+	(modes.call("button", MODE_SPLIT) as Button).pressed.emit()
+	_check(panel.visible and column.visible and panel.get_parent() == split, "split mode shows the preview beside the source")
+	(modes.call("button", MODE_SPLIT) as Button).pressed.emit()
+	_check(panel.visible and column.visible and panel.get_parent() == column and panel.get_index() > tabs.get_index(), "clicking split again stacks the preview below the source")
+	(modes.call("button", MODE_SPLIT) as Button).pressed.emit()
+	_check(panel.get_parent() == split, "clicking split a third time puts them side by side again")
 
+	(modes.call("button", MODE_PREVIEW) as Button).pressed.emit()
 	await _open(TEXT_FILE)
-	_check(not panel.visible, "the panel hides for a non-Markdown file")
-	_check(not toggle.visible, "the toggle hides for a non-Markdown file")
-
+	_check(column.visible and not panel.visible, "the source comes back for a non-Markdown file in preview mode")
 	await _open(MARKDOWN_FILE)
-	_check(panel.visible, "the panel comes back when switching to the Markdown file")
+	_check(not column.visible and panel.visible, "preview mode is kept when coming back to the Markdown file")
+	modes.call("select", MODE_SPLIT, false)
+	_check(panel.visible and column.visible, "the panel comes back in split mode")
 
 	await _open(DIAGRAM_FILE)
 	var deadline: int = Time.get_ticks_msec() + int(DIAGRAM_TIMEOUT_SECONDS * 1000.0)

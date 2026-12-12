@@ -134,6 +134,22 @@ update about 50 ms, mostly parsing.
 - `PreviewWidthKeeper` gives the preview 45 % of the width next to the script
   list, and remembers the width the user drags it to, per project.
 
+## View modes
+
+`ViewModeBar` adds three buttons to the script editor menu, with editor icons
+(`TextFile`, `HSplitContainer` or `VSplitContainer`, `GuiVisibilityVisible`).
+`PreviewLayout` applies the mode, and only ever moves the plugin's own panel:
+
+- **Source only**: the panel is hidden.
+- **Split, side by side**: the panel is the third column of the script editor
+  split.
+- **Split, stacked**: the panel moves into the source column, below the
+  `TabContainer` and above the find bar, after a `DragHandle` that resizes
+  it. Its height is remembered per project.
+- **Preview only**: the panel is beside the source column, and the source
+  column is hidden. It is shown again for any non-Markdown file, when the
+  mode changes and when the plugin is disabled.
+
 ## Components
 
 | File | Role |
@@ -151,6 +167,9 @@ update about 50 ms, mostly parsing.
 | `preview/fitted_texture.gd` | Shows a texture at its natural size, shrunk to the available width. |
 | `preview/diagram_view.gd` | One diagram: pending message, image or error. |
 | `editor/preview_width_keeper.gd` | Initial and remembered width of the preview column. |
+| `editor/view_mode_bar.gd` | The three view mode buttons. |
+| `editor/preview_layout.gd` | Applies a view mode to the script editor. |
+| `editor/drag_handle.gd` | Handle that resizes the stacked preview. |
 | `markdown/markdown_parser.gd` | Entry point: `parse(text) -> MdNode`. |
 | `markdown/md_node.gd` | Node of the Markdown tree: type, children and the fields of each type. |
 | `markdown/block_parser.gd` | Block structure, reference definitions, tables, task lists. |
