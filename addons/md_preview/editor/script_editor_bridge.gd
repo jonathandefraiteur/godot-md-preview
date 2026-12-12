@@ -40,10 +40,21 @@ func tabs() -> TabContainer:
 
 
 func current_markdown_path() -> String:
-	var path: String = _current_path()
-	if MARKDOWN_EXTENSIONS.has(path.get_extension().to_lower()):
-		return path
-	return ""
+	var path: String = _path_of_tab(_tabs.current_tab)
+	return path if is_markdown(path) else ""
+
+
+func markdown_code_edits() -> Array[CodeEdit]:
+	var result: Array[CodeEdit] = []
+	for tab: int in _tabs.get_tab_count():
+		var editor: ScriptEditorBase = _tabs.get_tab_control(tab) as ScriptEditorBase
+		if editor != null and is_markdown(_path_of_tab(tab)) and editor.get_base_editor() is CodeEdit:
+			result.append(editor.get_base_editor() as CodeEdit)
+	return result
+
+
+static func is_markdown(path: String) -> bool:
+	return MARKDOWN_EXTENSIONS.has(path.get_extension().to_lower())
 
 
 func current_code_edit() -> CodeEdit:
@@ -53,8 +64,7 @@ func current_code_edit() -> CodeEdit:
 	return current.get_base_editor() as CodeEdit
 
 
-func _current_path() -> String:
-	var tab_index: int = _tabs.current_tab
+func _path_of_tab(tab_index: int) -> String:
 	if tab_index < 0:
 		return ""
 	for item: int in _script_list.item_count:

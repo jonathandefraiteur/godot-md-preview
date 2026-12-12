@@ -2,18 +2,17 @@
 
 Live preview of Markdown files beside the Godot script editor, with
 [Mermaid](https://mermaid.js.org/) diagrams rendered by the real Mermaid
-library.
+library: every diagram type, including Font Awesome icons (`fa:fa-anchor`).
 
-> **Status: early development.** The preview panel is hooked into the script
-> editor; Markdown rendering and Mermaid diagrams are not there yet.
+> **Status: early development.** The preview panel and Mermaid diagrams work.
+> Markdown itself is still shown as plain text.
 
 ## Roadmap
 
 1. ✅ Preview panel beside the script editor, following the open `.md` file
    and its unsaved edits.
-2. Mermaid diagrams, every diagram type, rendered by `mermaid.js` in the
-   Chromium-based browser already installed (Chrome, Chromium, Edge, Brave),
-   with a cache.
+2. ✅ Mermaid diagrams, every diagram type, rendered by `mermaid.js` in the
+   Chromium-based browser already installed, with a cache.
 3. Markdown parser (CommonMark and GitHub extensions).
 4. Rendering with Godot controls, matching the editor theme.
 5. Release on the Godot Asset Library.
@@ -21,6 +20,13 @@ library.
 ## Requirements
 
 - Godot 4.7 or later (earlier 4.x versions untested).
+- For diagrams: a Chromium-based browser (Google Chrome, Chromium, Microsoft
+  Edge or Brave). It is found automatically, or set its path in the editor
+  settings. Without one, the preview shows a message in place of each
+  diagram.
+- The Godot editor from [godotengine.org](https://godotengine.org/download),
+  not a Snap or Flatpak package: their sandbox cannot start the browsers of
+  the system.
 
 ## Usage
 
@@ -30,14 +36,40 @@ library.
    right of the editor. The **Preview** button in the script editor menu
    shows or hides it, and the choice is remembered per project.
 
+### Editor settings
+
+*Editor > Editor Settings > Markdown Preview > Mermaid*:
+
+| Setting | Default | Effect |
+|---|---|---|
+| Browser Path | empty | Browser executable. Empty: detected automatically. |
+| Render Scale | 2 | Pixel density of the diagram images. Higher is sharper and heavier. |
+| Theme | follow_editor | Mermaid theme: `dark` or `default` from the editor theme, or a fixed theme. |
+
+### How diagrams are rendered
+
+The plugin starts the browser headless, without a window, the first time a
+diagram is needed, and stops it after a minute without diagrams. Diagrams
+are rendered offline: the browser is not allowed to reach the network.
+Images are cached in the Godot editor cache folder, so an unchanged diagram
+is shown instantly the next time.
+
+### Indentation of Markdown files
+
+By default, Godot converts indentation to tabs when it saves a file opened
+in the script editor, and saves every open file when the editor closes.
+Tabs can break Markdown lists, code blocks and some Mermaid diagrams. The
+plugin makes the script editor indent with spaces in Markdown files, so
+saving keeps their spaces.
+
 ## Development
 
-`make help` lists the commands. `make check` runs every check, including a
-smoke test that drives a headless editor.
+`make help` lists the commands. `make check` runs every check: unit and
+rendering tests with GUT, and a smoke test that drives a headless editor.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the plugin hooks
-into the editor.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the plugin works.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). Bundled third-party files are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

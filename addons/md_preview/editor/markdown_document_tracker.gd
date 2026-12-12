@@ -55,7 +55,13 @@ func _on_editor_script_changed(_script: Script) -> void:
 	_refresh.call_deferred()
 
 
+func protect_markdown_indentation() -> void:
+	for markdown_edit: CodeEdit in _bridge.markdown_code_edits():
+		markdown_edit.indent_use_spaces = true
+
+
 func _refresh() -> void:
+	protect_markdown_indentation()
 	var path: String = _bridge.current_markdown_path()
 	var code_edit: CodeEdit = _bridge.current_code_edit() if not path.is_empty() else null
 	if path == _path and code_edit == _code_edit:

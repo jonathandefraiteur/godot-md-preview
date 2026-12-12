@@ -5,3 +5,6 @@
 /project.godot export-ignore
 /.gitignore export-ignore
 /.gitattributes export-ignore
+/addons/gut export-ignore
+/tests export-ignore
+/.gutconfig.json export-ignore

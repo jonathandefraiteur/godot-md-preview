@@ -2,16 +2,20 @@
 extends EditorPlugin
 
 const MARKDOWN_FILE: String = "sample.md"
-const MARKDOWN_PATH: String = "res://samples/sample.md"
 const TEXT_FILE: String = "notes.txt"
+const DIAGRAM_FILE: String = "diagrams.md"
+const DIAGRAM_COUNT: int = 22
+const DIAGRAM_TIMEOUT_SECONDS: float = 60.0
+const STATUS_PENDING: int = 0
+const STATUS_READY: int = 1
+const STATUS_FAILED: int = 2
 const STARTUP_SECONDS: float = 2.0
 const EDIT_WAIT_SECONDS: float = 0.6
 const ADDED_LINE: String = "\nSmoke edit."
 
 var _failures: PackedStringArray = []
 var _checks: int = 0
-var _original_markdown: String = ""
-var _edited_code: CodeEdit
+var _opened_paths: PackedStringArray = []
 
 
 func _enter_tree() -> void:
@@ -22,7 +26,6 @@ func _enter_tree() -> void:
 
 func _run() -> void:
 	await get_tree().create_timer(STARTUP_SECONDS).timeout
-	_original_markdown = FileAccess.get_file_as_string(MARKDOWN_PATH)
 	var script_editor: ScriptEditor = EditorInterface.get_script_editor()
 	var panel: Control = script_editor.find_child("MarkdownPreviewPanel", true, false) as Control
 	var toggle: Button = script_editor.find_child("MarkdownPreviewToggle", true, false) as Button
@@ -40,7 +43,6 @@ func _run() -> void:
 	_check(panel.call("displayed_text").contains("Hello"), "the panel displays the file content")
 
 	var code_edit: CodeEdit = script_editor.get_current_editor().get_base_editor() as CodeEdit
-	_edited_code = code_edit
 	code_edit.set_caret_line(code_edit.get_line_count() - 1)
 	code_edit.insert_text_at_caret(ADDED_LINE)
 	await get_tree().create_timer(EDIT_WAIT_SECONDS).timeout
@@ -57,6 +59,17 @@ func _run() -> void:
 
 	await _open(MARKDOWN_FILE)
 	_check(panel.visible, "the panel comes back when switching to the Markdown file")
+
+	await _open(DIAGRAM_FILE)
+	var deadline: int = Time.get_ticks_msec() + int(DIAGRAM_TIMEOUT_SECONDS * 1000.0)
+	while panel.call("diagram_count", STATUS_PENDING) > 0 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var diagram_path: String = "res://samples/" + DIAGRAM_FILE
+	var before_save: String = FileAccess.get_file_as_string(diagram_path)
+	script_editor.close_file("res://samples/" + MARKDOWN_FILE)
+	script_editor.save_all_scripts()
+	_check(FileAccess.get_file_as_string(diagram_path) == before_save, "saving keeps the spaces of Markdown files")
+	_check(panel.call("diagram_count", STATUS_READY) == DIAGRAM_COUNT, "every Mermaid diagram type renders in the panel (%d ready, %d failed)" % [panel.call("diagram_count", STATUS_READY), panel.call("diagram_count", STATUS_FAILED)])
 	_finish()
 
 
@@ -72,6 +85,9 @@ func _open(file_name: String) -> void:
 		parent = parent.get_parent()
 	item.select(0)
 	tree.item_activated.emit()
+	var path: String = str(item.get_metadata(0))
+	if not _opened_paths.has(path):
+		_opened_paths.append(path)
 	for frame: int in 3:
 		await get_tree().process_frame
 
@@ -96,10 +112,7 @@ func _check(condition: bool, description: String) -> void:
 
 
 func _finish() -> void:
-	if _edited_code != null and is_instance_valid(_edited_code):
-		_edited_code.text = _original_markdown
-		_edited_code.tag_saved_version()
-	if not _original_markdown.is_empty():
-		FileAccess.open(MARKDOWN_PATH, FileAccess.WRITE).store_string(_original_markdown)
+	for path: String in _opened_paths:
+		EditorInterface.get_script_editor().close_file(path)
 	print("Smoke test: %d checks, %d failed" % [_checks, _failures.size()])
 	get_tree().quit(1 if not _failures.is_empty() else 0)

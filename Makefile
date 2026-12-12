@@ -2,12 +2,14 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := help
 
-.PHONY: help import editor smoke start check lint-comments
+.PHONY: help import editor test smoke start check lint-comments
 
 HELP_WIDTH := 16
 GODOT ?= godot
 START_FRAMES := 120
 SMOKE_TIMEOUT := 90
+TEST_TIMEOUT := 300
+OWN_CODE := addons/md_preview addons/md_preview_smoke tests
 
 ##@ Help
 
@@ -58,12 +60,21 @@ editor: ## Open the project in the Godot editor
 
 ##@ Checks
 
+##? Needs    Check the pure logic and the Mermaid rendering without the
+##?          editor. Rendering tests are pending when no Chromium-based
+##?          browser is installed.
+##? Does     Runs every test_*.gd under tests/ with GUT, in simulated time.
+##? Usage    make test
+##?          make test GODOT=/path/to/godot
+test: ## Run the GUT tests
+	@timeout $(TEST_TIMEOUT) $(GODOT) --headless --path . --fixed-fps 60 -s res://addons/gut/gut_cmdln.gd
+
 ##? Needs    Know that the plugin still hooks into the script editor of
 ##?          the installed Godot version, without opening a window.
 ##? Does     Starts the editor headless with MD_PREVIEW_SMOKE=1: the smoke
-##?          plugin opens the sample files, checks the panel and the
-##?          toggle, restores the sample, then quits with a non-zero code
-##?          on failure.
+##?          plugin opens the sample files, checks the panel, the toggle
+##?          and the diagrams, closes the files without saving, then quits
+##?          with a non-zero code on failure.
 ##? Usage    make smoke
 smoke: ## Run the editor smoke test
 	@output=$$(MD_PREVIEW_SMOKE=1 timeout $(SMOKE_TIMEOUT) $(GODOT) --headless --editor --path . 2>&1) && status=0 || status=$$?; \
@@ -82,13 +93,14 @@ start: ## Start the editor headless and fail on errors or warnings
 		echo "Editor started without errors or warnings."
 
 ##? Needs    Keep the code free of comments: explanations live in docs.
-##? Does     Fails if a GDScript line starts with a comment.
+##? Does     Fails if a GDScript line of this project starts with a comment.
+##?          Third-party addons such as GUT are not checked.
 ##? Usage    make lint-comments
 lint-comments: ## Fail if a GDScript file contains comments
-	@if grep -rnE '^\s*#' --include=*.gd addons; then exit 1; fi; \
+	@if grep -rnE '^\s*#' --include=*.gd $(OWN_CODE); then exit 1; fi; \
 		echo "No comments in GDScript files."
 
 ##? Needs    One command before each commit.
-##? Does     Runs lint-comments, start and smoke in that order.
+##? Does     Runs lint-comments, start, test and smoke in that order.
 ##? Usage    make check
-check: lint-comments start smoke ## Run every check
+check: lint-comments start test smoke ## Run every check
