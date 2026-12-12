@@ -85,6 +85,7 @@ func parse(markdown: String) -> MdNode:
 		_finalize_tip(lines.size())
 	_mark_tasks(_document)
 	_parse_inlines(_document)
+	_document.references = _references
 	_state = {}
 	return _document
 

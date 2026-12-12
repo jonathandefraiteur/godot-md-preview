@@ -5,6 +5,10 @@ const ScriptEditorBridge := preload("res://addons/md_preview/editor/script_edito
 const MarkdownDocumentTracker := preload("res://addons/md_preview/editor/markdown_document_tracker.gd")
 const PreviewPanel := preload("res://addons/md_preview/preview/preview_panel.gd")
 const MermaidRenderer := preload("res://addons/md_preview/mermaid/mermaid_renderer.gd")
+const PreviewStyle := preload("res://addons/md_preview/preview/preview_style.gd")
+const PreviewWidthKeeper := preload("res://addons/md_preview/editor/preview_width_keeper.gd")
+const SCENE_EXTENSIONS: PackedStringArray = ["tscn", "scn"]
+const RESOURCE_EXTENSIONS: PackedStringArray = ["gd", "tres", "res", "gdshader"]
 const METADATA_SECTION: String = "md_preview"
 const METADATA_VISIBLE: String = "preview_visible"
 const TOGGLE_NAME: StringName = &"MarkdownPreviewToggle"
@@ -21,6 +25,8 @@ var _tracker: MarkdownDocumentTracker
 var _panel: PreviewPanel
 var _toggle: Button
 var _renderer: MermaidRenderer
+var _width_keeper: PreviewWidthKeeper
+var _pending_anchor: Dictionary = {}
 
 
 func _enter_tree() -> void:
@@ -37,8 +43,14 @@ func _enter_tree() -> void:
 	add_child(_renderer)
 	_panel = PreviewPanel.new()
 	_panel.visible = false
-	_panel.set_renderer(_renderer)
 	_bridge.split().add_child(_panel)
+	_width_keeper = PreviewWidthKeeper.new()
+	_width_keeper.setup(_bridge.split(), _panel)
+	add_child(_width_keeper)
+	_apply_style()
+	_panel.file_link_activated.connect(_on_file_link)
+	_panel.web_link_activated.connect(_on_web_link)
+	EditorInterface.get_base_control().theme_changed.connect(_apply_style)
 	_toggle = Button.new()
 	_toggle.name = TOGGLE_NAME
 	_toggle.text = "Preview"
@@ -62,7 +74,10 @@ func _exit_tree() -> void:
 	var settings: EditorSettings = EditorInterface.get_editor_settings()
 	if settings.settings_changed.is_connected(_on_settings_changed):
 		settings.settings_changed.disconnect(_on_settings_changed)
-	for node: Node in [_tracker, _panel, _toggle, _renderer]:
+	var base: Control = EditorInterface.get_base_control()
+	if base.theme_changed.is_connected(_apply_style):
+		base.theme_changed.disconnect(_apply_style)
+	for node: Node in [_width_keeper, _tracker, _panel, _toggle, _renderer]:
 		if node != null and is_instance_valid(node):
 			node.queue_free()
 	_tracker = null
@@ -75,6 +90,38 @@ func _on_document_shown(path: String, text: String) -> void:
 	_panel.show_document(path, text)
 	_toggle.visible = true
 	_panel.visible = _toggle.button_pressed
+	if _pending_anchor.get("path", "") == path:
+		_panel.scroll_to_anchor.call_deferred(_pending_anchor["anchor"])
+	_pending_anchor = {}
+
+
+func _on_web_link(url: String) -> void:
+	OS.shell_open(url)
+
+
+func _on_file_link(path: String, anchor: String) -> void:
+	if not FileAccess.file_exists(path):
+		push_warning("Markdown Preview: %s does not exist." % path)
+		return
+	var extension: String = path.get_extension().to_lower()
+	if SCENE_EXTENSIONS.has(extension):
+		EditorInterface.open_scene_from_path(path)
+	elif RESOURCE_EXTENSIONS.has(extension):
+		EditorInterface.edit_resource(load(path))
+	elif _bridge.is_text_file(path):
+		_pending_anchor = {"path": path, "anchor": anchor}
+		if not _bridge.open_text_file(path):
+			EditorInterface.select_file(path)
+	else:
+		EditorInterface.select_file(path)
+
+
+func _apply_style() -> void:
+	var style: PreviewStyle = PreviewStyle.new()
+	style.read_theme(EditorInterface.get_editor_theme(), EditorInterface.get_editor_scale())
+	var theme: Theme = EditorInterface.get_editor_theme()
+	var error_color: Color = theme.get_color("error_color", "Editor") if theme.has_color("error_color", "Editor") else Color.RED
+	_panel.setup(_renderer, style, error_color)
 
 
 func _on_document_changed(path: String, text: String) -> void:

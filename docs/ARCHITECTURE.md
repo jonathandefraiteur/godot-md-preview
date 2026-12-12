@@ -42,9 +42,11 @@ Before saving, Godot applies `text_editor/behavior/files/convert_indent_on_save`
 editor closes. The conversion follows the `indent_use_spaces` flag of each
 tab's `CodeEdit`, which comes from the editor-wide indent type (tabs by
 default). The tracker sets `indent_use_spaces` on every open Markdown tab, on
-each tab change and after each editor settings change, so Markdown files keep
-their spaces. The smoke test saves an open Markdown file and checks it is
-unchanged.
+each tab change and after each editor settings change, so lines indented with
+spaces are kept. `CodeEdit.convert_indent()` also skips lines that are inside a
+string, so the tracker declares ```` ``` ```` and `~~~` as string delimiters of
+Markdown tabs: tab-indented code in fenced blocks is kept too. The smoke test
+saves open Markdown files mixing both and checks they are unchanged.
 
 ## Rendering Mermaid diagrams
 
@@ -104,16 +106,51 @@ examples of the GFM spec. Parsing takes about 10 ms for a 14 KB document and
 Not supported yet: GitHub extended autolinks (bare `www.` and `https://`
 links), footnotes.
 
+## Rendering the preview
+
+`DocumentView` parses the text and builds one Control per top-level block with
+`BlockViewBuilder`. A block whose source lines, type and the document's link
+reference definitions are unchanged keeps its Control: while typing, only the
+edited block is rebuilt, and reused Controls stay in the tree (they are only
+moved), so their text is not laid out again. On `HANDOFF.md` of the first
+user project (71 KB, 238 blocks), the first build takes about 0.6 s and an
+update about 50 ms, mostly parsing.
+
+- Inline content becomes BBCode for a `RichTextLabel` (`InlineBbcode`). Text
+  is escaped (`[` → `[lb]`); links become `[url=md-link:N]`, N being an index
+  into the label's own list of destinations, so any destination works.
+- Fonts, sizes and colours come from the editor theme (`PreviewStyle`): the
+  `doc*` fonts of `EditorFonts` and the colours of `EditorHelp`, like the
+  built-in class reference. The preview is rebuilt when the editor theme
+  changes.
+- Automatic translation is disabled on the panel: otherwise the editor
+  translates any text that happens to be an editor string ("Status" became
+  "État" in a French editor).
+- `LinkTarget` resolves a destination against the document path: `#anchor`,
+  web URL, or project file (`res://`, `user://` or relative). Absolute system
+  paths and other schemes are ignored. Anchors use GitHub's heading slugs.
+- `ImageLoader` loads local images straight from the file, without import,
+  and caches them by modification time. Remote images are shown as links.
+- `PreviewWidthKeeper` gives the preview 45 % of the width next to the script
+  list, and remembers the width the user drags it to, per project.
+
 ## Components
 
 | File | Role |
 |---|---|
 | `md_preview_plugin.gd` | Creates the panel, the toggle and the renderer, registers the editor settings, wires everything, remembers the toggle per project. |
-| `editor/script_editor_bridge.gd` | The only code that knows the script editor's internal layout. |
+| `editor/script_editor_bridge.gd` | The only code that knows the script editor's internal layout; also opens a text file through the FileSystem dock, as no public API does. |
 | `editor/markdown_document_tracker.gd` | Emits `document_shown`, `document_changed` (debounced) and `document_hidden` as the current file changes. |
-| `preview/preview_panel.gd` | Displays a document: raw text, and Mermaid blocks as images. Reuses diagram views across edits. |
-| `preview/diagram_view.gd` | One diagram: pending message, image fitted to the panel width, or error. |
-| `preview/fenced_block_splitter.gd` | Splits a document into text and Mermaid blocks. Temporary: replaced by the Markdown tree in step 4. |
+| `preview/preview_panel.gd` | Title, scroll and document view; requests diagrams, loads images, routes links (anchors itself, files and web pages to the plugin). |
+| `preview/document_view.gd` | Builds and reuses the views of top-level blocks; heading anchors. |
+| `preview/block_view_builder.gd` | One Control tree per Markdown block. |
+| `preview/inline_bbcode.gd` | Inline Markdown to BBCode. |
+| `preview/preview_style.gd` | Fonts, sizes, colours and icons read from the editor theme. |
+| `preview/link_target.gd` | Resolves link destinations; heading slugs. |
+| `preview/image_loader.gd` | Loads local images. |
+| `preview/fitted_texture.gd` | Shows a texture at its natural size, shrunk to the available width. |
+| `preview/diagram_view.gd` | One diagram: pending message, image or error. |
+| `editor/preview_width_keeper.gd` | Initial and remembered width of the preview column. |
 | `markdown/markdown_parser.gd` | Entry point: `parse(text) -> MdNode`. |
 | `markdown/md_node.gd` | Node of the Markdown tree: type, children and the fields of each type. |
 | `markdown/block_parser.gd` | Block structure, reference definitions, tables, task lists. |

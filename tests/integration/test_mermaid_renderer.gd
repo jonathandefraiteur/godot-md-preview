@@ -2,7 +2,8 @@ extends GutTest
 
 const MermaidRenderer := preload("res://addons/md_preview/mermaid/mermaid_renderer.gd")
 const BrowserLocator := preload("res://addons/md_preview/mermaid/browser_locator.gd")
-const FencedBlockSplitter := preload("res://addons/md_preview/preview/fenced_block_splitter.gd")
+const MarkdownParser := preload("res://addons/md_preview/markdown/markdown_parser.gd")
+const MdNode := preload("res://addons/md_preview/markdown/md_node.gd")
 const CACHE_DIRECTORY: String = "user://test_mermaid_renderer"
 const MAX_WAIT_SECONDS: float = 60.0
 
@@ -91,9 +92,10 @@ func _has_browser() -> bool:
 
 func _sample_diagrams() -> Array[String]:
 	var sources: Array[String] = []
-	for segment: Dictionary in FencedBlockSplitter.split(FileAccess.get_file_as_string("res://samples/diagrams.md")):
-		if segment["kind"] == FencedBlockSplitter.KIND_MERMAID:
-			sources.append(segment["content"])
+	for child: RefCounted in MarkdownParser.parse(FileAccess.get_file_as_string("res://samples/diagrams.md")).children:
+		var block: MdNode = child as MdNode
+		if block.type == MdNode.Type.CODE_BLOCK and block.info == "mermaid":
+			sources.append(block.literal.trim_suffix("\n"))
 	return sources
 
 

@@ -1,119 +1,152 @@
 @tool
 extends VBoxContainer
 
+signal file_link_activated(path: String, anchor: String)
+signal web_link_activated(url: String)
+
 const MermaidRenderer := preload("res://addons/md_preview/mermaid/mermaid_renderer.gd")
-const FencedBlockSplitter := preload("res://addons/md_preview/preview/fenced_block_splitter.gd")
+const PreviewStyle := preload("res://addons/md_preview/preview/preview_style.gd")
+const BlockViewBuilder := preload("res://addons/md_preview/preview/block_view_builder.gd")
+const DocumentView := preload("res://addons/md_preview/preview/document_view.gd")
 const DiagramView := preload("res://addons/md_preview/preview/diagram_view.gd")
+const ImageLoader := preload("res://addons/md_preview/preview/image_loader.gd")
+const LinkTarget := preload("res://addons/md_preview/preview/link_target.gd")
 const PANEL_NAME: StringName = &"MarkdownPreviewPanel"
 
 @export_range(120, 2000, 10) var minimum_width: int = 320
-@export_range(0, 64, 1) var block_spacing: int = 12
 
 var _renderer: MermaidRenderer
+var _style: PreviewStyle
+var _error_color: Color = Color.RED
 var _title: Label
-var _content: VBoxContainer
+var _scroll: ScrollContainer
+var _margin: MarginContainer
+var _document: DocumentView
+var _images: ImageLoader = ImageLoader.new()
+var _path: String = ""
 var _text: String = ""
 var _diagrams: Dictionary = {}
 
 
 func _init() -> void:
 	name = PANEL_NAME
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title = Label.new()
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(_title)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	_content = VBoxContainer.new()
-	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_content)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_scroll)
+	_margin = MarginContainer.new()
+	_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_margin)
+	_document = DocumentView.new()
+	_margin.add_child(_document)
 
 
 func _ready() -> void:
 	custom_minimum_size.x = minimum_width
-	_content.add_theme_constant_override("separation", block_spacing)
 
 
-func set_renderer(renderer: MermaidRenderer) -> void:
-	_renderer = renderer
-	_renderer.diagram_ready.connect(_on_diagram_ready)
-	_renderer.diagram_failed.connect(_on_diagram_failed)
+func setup(renderer: MermaidRenderer, style: PreviewStyle, error_color: Color) -> void:
+	if _renderer == null:
+		_renderer = renderer
+		_renderer.diagram_ready.connect(_on_diagram_ready)
+		_renderer.diagram_failed.connect(_on_diagram_failed)
+	_style = style
+	_error_color = error_color
+	for side: String in ["left", "top", "right", "bottom"]:
+		_margin.add_theme_constant_override("margin_" + side, style.padding * 2)
+	_document.configure(style, BlockViewBuilder.new(style, _diagram_for, _load_image, activate_link))
+	_diagrams = {}
+	if not _text.is_empty():
+		_document.show_markdown(_text)
 
 
 func show_document(path: String, text: String) -> void:
+	if path != _path:
+		_document.clear()
+		_diagrams = {}
+		_scroll.scroll_vertical = 0
+	_path = path
+	_text = text
 	_title.text = path
 	_title.tooltip_text = path
-	_text = text
-	_rebuild()
+	_document.show_markdown(text)
 
 
 func refresh() -> void:
-	for views: Array in _diagrams.values():
-		for view: DiagramView in views:
-			view.queue_free()
-	_diagrams.clear()
-	_rebuild()
+	_document.clear()
+	_diagrams = {}
+	_document.show_markdown(_text)
 
 
 func displayed_text() -> String:
 	return _text
 
 
+func current_path() -> String:
+	return _path
+
+
+func block_count() -> int:
+	return _document.block_count()
+
+
+func scroll_to_anchor(anchor: String) -> bool:
+	var view: Control = _document.anchor_view(anchor)
+	if view == null:
+		return false
+	_scroll.scroll_vertical = int(view.global_position.y - _document.global_position.y)
+	return true
+
+
 func diagram_count(status: DiagramView.Status) -> int:
 	var count: int = 0
 	for views: Array in _diagrams.values():
-		for view: DiagramView in views:
-			if view.status() == status:
+		for view: Variant in views:
+			if is_instance_valid(view) and (view as DiagramView).is_inside_tree() and (view as DiagramView).status() == status:
 				count += 1
 	return count
 
 
-func _rebuild() -> void:
-	var reusable: Dictionary = _diagrams
-	_diagrams = {}
-	for child: Node in _content.get_children():
-		_content.remove_child(child)
-		if not child is DiagramView:
-			child.queue_free()
-	for segment: Dictionary in FencedBlockSplitter.split(_text):
-		if segment["kind"] == FencedBlockSplitter.KIND_MERMAID and _renderer != null:
-			_content.add_child(_diagram_for(segment["content"], reusable))
-		else:
-			_content.add_child(_text_block(segment["content"]))
-	for views: Array in reusable.values():
-		for view: DiagramView in views:
-			view.queue_free()
-
-
-func _diagram_for(source: String, reusable: Dictionary) -> DiagramView:
+func _diagram_for(source: String) -> Control:
 	var key: String = _renderer.key_for(source)
-	var candidates: Array = reusable.get(key, [])
-	var view: DiagramView = candidates.pop_back() if not candidates.is_empty() else DiagramView.new()
-	if not _diagrams.has(key):
-		_diagrams[key] = []
-	(_diagrams[key] as Array).append(view)
-	if view.status() != DiagramView.Status.READY:
-		_renderer.request(source)
+	var view: DiagramView = DiagramView.new(key)
+	var views: Array = _diagrams.get(key, []).filter(func(existing: Variant) -> bool: return is_instance_valid(existing))
+	views.append(view)
+	_diagrams[key] = views
+	_renderer.request(source)
 	return view
 
 
-func _text_block(content: String) -> RichTextLabel:
-	var label: RichTextLabel = RichTextLabel.new()
-	label.bbcode_enabled = false
-	label.fit_content = true
-	label.selection_enabled = true
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.text = content
-	return label
+func _load_image(destination: String) -> Texture2D:
+	return _images.load_texture(destination, _path)
+
+
+func activate_link(destination: String) -> void:
+	var target: LinkTarget = LinkTarget.new(destination, _path)
+	match target.kind:
+		LinkTarget.Kind.ANCHOR:
+			scroll_to_anchor(target.anchor)
+		LinkTarget.Kind.WEB:
+			web_link_activated.emit(target.target)
+		LinkTarget.Kind.FILE:
+			if target.target == _path and not target.anchor.is_empty():
+				scroll_to_anchor(target.anchor)
+			else:
+				file_link_activated.emit(target.target, target.anchor)
 
 
 func _on_diagram_ready(key: String, texture: Texture2D) -> void:
-	for view: DiagramView in _diagrams.get(key, []):
-		view.show_texture(texture, _renderer.display_scale() * EditorInterface.get_editor_scale())
+	for view: Variant in _diagrams.get(key, []):
+		if is_instance_valid(view):
+			(view as DiagramView).show_texture(texture, _renderer.display_scale() * _style.scale)
 
 
 func _on_diagram_failed(key: String, message: String) -> void:
-	for view: DiagramView in _diagrams.get(key, []):
-		view.show_error(message)
+	for view: Variant in _diagrams.get(key, []):
+		if is_instance_valid(view):
+			(view as DiagramView).show_error(message, _error_color)

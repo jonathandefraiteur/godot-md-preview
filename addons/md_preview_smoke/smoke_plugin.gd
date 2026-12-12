@@ -4,6 +4,8 @@ extends EditorPlugin
 const MARKDOWN_FILE: String = "sample.md"
 const TEXT_FILE: String = "notes.txt"
 const DIAGRAM_FILE: String = "diagrams.md"
+const FEATURES_FILE: String = "features.md"
+const FEATURES_BLOCKS: int = 22
 const DIAGRAM_COUNT: int = 22
 const DIAGRAM_TIMEOUT_SECONDS: float = 60.0
 const STATUS_PENDING: int = 0
@@ -19,9 +21,29 @@ var _opened_paths: PackedStringArray = []
 
 
 func _enter_tree() -> void:
-	if OS.get_environment("MD_PREVIEW_SMOKE") != "1":
-		return
-	_run.call_deferred()
+	if not OS.get_environment("MD_PREVIEW_SCREENSHOT").is_empty():
+		_screenshot.call_deferred(OS.get_environment("MD_PREVIEW_SCREENSHOT"), OS.get_environment("MD_PREVIEW_SCREENSHOT_FILE"))
+	elif OS.get_environment("MD_PREVIEW_SMOKE") == "1":
+		_run.call_deferred()
+
+
+func _screenshot(output: String, file_name: String) -> void:
+	await get_tree().create_timer(STARTUP_SECONDS).timeout
+	var panel: Control = EditorInterface.get_script_editor().find_child("MarkdownPreviewPanel", true, false) as Control
+	EditorInterface.set_main_screen_editor("Script")
+	await _open(file_name if not file_name.is_empty() else FEATURES_FILE)
+	var deadline: int = Time.get_ticks_msec() + int(DIAGRAM_TIMEOUT_SECONDS * 1000.0)
+	while panel != null and panel.call("diagram_count", STATUS_PENDING) > 0 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var anchor: String = OS.get_environment("MD_PREVIEW_SCREENSHOT_ANCHOR")
+	if panel != null and not anchor.is_empty():
+		await get_tree().process_frame
+		panel.call("scroll_to_anchor", anchor)
+	await get_tree().create_timer(STARTUP_SECONDS).timeout
+	EditorInterface.get_base_control().get_viewport().get_texture().get_image().save_png(output)
+	for path: String in _opened_paths:
+		EditorInterface.get_script_editor().close_file(path)
+	get_tree().quit()
 
 
 func _run() -> void:
@@ -70,6 +92,18 @@ func _run() -> void:
 	script_editor.save_all_scripts()
 	_check(FileAccess.get_file_as_string(diagram_path) == before_save, "saving keeps the spaces of Markdown files")
 	_check(panel.call("diagram_count", STATUS_READY) == DIAGRAM_COUNT, "every Mermaid diagram type renders in the panel (%d ready, %d failed)" % [panel.call("diagram_count", STATUS_READY), panel.call("diagram_count", STATUS_FAILED)])
+
+	await _open(FEATURES_FILE)
+	var features_path: String = "res://samples/" + FEATURES_FILE
+	var features_before: String = FileAccess.get_file_as_string(features_path)
+	script_editor.save_all_scripts()
+	_check(FileAccess.get_file_as_string(features_path) == features_before, "saving keeps tab-indented code blocks of Markdown files")
+	_check(panel.call("block_count") == FEATURES_BLOCKS, "every block of the features sample is rendered (%d)" % panel.call("block_count"))
+	_check(panel.call("scroll_to_anchor", "tables"), "a heading anchor scrolls the preview")
+	panel.call("activate_link", DIAGRAM_FILE)
+	for frame: int in 5:
+		await get_tree().process_frame
+	_check(panel.call("current_path") == diagram_path, "a link to another Markdown file opens it")
 	_finish()
 
 

@@ -45,6 +45,7 @@ var alignments: Array[Alignment] = []
 var header: bool = false
 var start_line: int = 0
 var end_line: int = 0
+var references: Dictionary = {}
 
 
 func _init(node_type: Type = Type.DOCUMENT) -> void:

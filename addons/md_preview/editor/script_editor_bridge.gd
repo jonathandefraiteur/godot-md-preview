@@ -2,6 +2,7 @@
 extends RefCounted
 
 const MARKDOWN_EXTENSIONS: PackedStringArray = ["md", "markdown"]
+const TEXT_FILE_EXTENSIONS_SETTING: String = "docks/filesystem/textfile_extensions"
 
 var _script_editor: ScriptEditor
 var _split: HSplitContainer
@@ -54,6 +55,24 @@ func markdown_code_edits() -> Array[CodeEdit]:
 		if editor != null and is_markdown(_path_of_tab(tab)) and editor.get_base_editor() is CodeEdit:
 			result.append(editor.get_base_editor() as CodeEdit)
 	return result
+
+
+func is_text_file(path: String) -> bool:
+	var extensions: String = EditorInterface.get_editor_settings().get_setting(TEXT_FILE_EXTENSIONS_SETTING)
+	return is_markdown(path) or extensions.split(",", false).has(path.get_extension().to_lower())
+
+
+func open_text_file(path: String) -> bool:
+	EditorInterface.select_file(path)
+	var trees: Array[Node] = EditorInterface.get_file_system_dock().find_children("*", "Tree", true, false)
+	if trees.is_empty():
+		return false
+	var tree: Tree = trees[0] as Tree
+	var selected: TreeItem = tree.get_selected()
+	if selected == null or str(selected.get_metadata(0)) != path:
+		return false
+	tree.item_activated.emit()
+	return true
 
 
 static func is_markdown(path: String) -> bool:

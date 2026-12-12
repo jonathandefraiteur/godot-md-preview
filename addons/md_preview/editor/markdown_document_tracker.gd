@@ -6,6 +6,7 @@ signal document_changed(path: String, text: String)
 signal document_hidden
 
 const ScriptEditorBridge := preload("res://addons/md_preview/editor/script_editor_bridge.gd")
+const CODE_FENCES: PackedStringArray = ["```", "~~~"]
 
 @export_range(0.0, 2.0, 0.05) var debounce_seconds: float = 0.25
 
@@ -58,6 +59,9 @@ func _on_editor_script_changed(_script: Script) -> void:
 func protect_markdown_indentation() -> void:
 	for markdown_edit: CodeEdit in _bridge.markdown_code_edits():
 		markdown_edit.indent_use_spaces = true
+		for fence: String in CODE_FENCES:
+			if not markdown_edit.has_string_delimiter(fence):
+				markdown_edit.add_string_delimiter(fence, fence, false)
 
 
 func _refresh() -> void:

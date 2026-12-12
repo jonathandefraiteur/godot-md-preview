@@ -4,9 +4,16 @@ Live preview of Markdown files beside the Godot script editor, with
 [Mermaid](https://mermaid.js.org/) diagrams rendered by the real Mermaid
 library: every diagram type, including Font Awesome icons (`fa:fa-anchor`).
 
-> **Status: early development.** The preview panel, Mermaid diagrams and the
-> Markdown parser work. The preview still shows Markdown as plain text until
-> step 4.
+> **Status: beta.** Everything below works; the plugin is not yet on the
+> Asset Library.
+
+What the preview shows, styled like Godot's built-in documentation and
+following the editor theme: headings, emphasis, strikethrough, inline and
+fenced code, links, block quotes, nested and task lists, tables with column
+alignment, horizontal rules, local images (PNG, JPEG, WebP, SVG…) and Mermaid
+diagrams. Links open web pages in the browser, project files in the editor
+(another Markdown file opens in the script editor with its preview), and
+`#heading` links scroll the preview.
 
 ## Roadmap
 
@@ -16,7 +23,8 @@ library: every diagram type, including Font Awesome icons (`fa:fa-anchor`).
    Chromium-based browser already installed, with a cache.
 3. ✅ Markdown parser: CommonMark 0.31.2 (all 652 spec examples pass) and
    GitHub tables, strikethrough and task lists.
-4. Rendering with Godot controls, matching the editor theme.
+4. ✅ Rendering with Godot controls, matching the editor theme, with working
+   links and anchors.
 5. Release on the Godot Asset Library.
 
 ## Requirements
@@ -58,11 +66,12 @@ is shown instantly the next time.
 
 ### Indentation of Markdown files
 
-By default, Godot converts indentation to tabs when it saves a file opened
-in the script editor, and saves every open file when the editor closes.
-Tabs can break Markdown lists, code blocks and some Mermaid diagrams. The
-plugin makes the script editor indent with spaces in Markdown files, so
-saving keeps their spaces.
+By default, Godot converts indentation to tabs whenever it saves the files
+open in the script editor: on save, when running the game and when the editor
+closes. Tabs can break Markdown lists and some Mermaid diagrams, and spaces
+would break tab-indented GDScript snippets. The plugin makes the script editor
+indent Markdown files with spaces and leaves fenced code blocks untouched, so
+saving keeps both.
 
 ## Development
 
