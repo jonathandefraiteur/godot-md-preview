@@ -12,6 +12,7 @@ const MODE_SOURCE: int = 0
 const MODE_SPLIT: int = 1
 const MODE_PREVIEW: int = 2
 const STATUS_PENDING: int = 0
+const SCREENSHOT_RATIO: Vector2 = Vector2(16, 9)
 const SCREENSHOT_MODES: Dictionary = {"source": 0, "split": 1, "stacked": 1, "preview": 2}
 const STATUS_READY: int = 1
 const STATUS_FAILED: int = 2
@@ -48,7 +49,9 @@ func _screenshot(output: String, file_name: String) -> void:
 		await get_tree().process_frame
 		panel.call("scroll_to_anchor", anchor)
 	await get_tree().create_timer(STARTUP_SECONDS).timeout
-	EditorInterface.get_base_control().get_viewport().get_texture().get_image().save_png(output)
+	var image: Image = EditorInterface.get_base_control().get_viewport().get_texture().get_image()
+	var height: int = mini(image.get_height(), int(image.get_width() * SCREENSHOT_RATIO.y / SCREENSHOT_RATIO.x))
+	image.get_region(Rect2i(0, 0, image.get_width(), height)).save_png(output)
 	for path: String in _opened_paths:
 		EditorInterface.get_script_editor().close_file(path)
 	get_tree().quit()

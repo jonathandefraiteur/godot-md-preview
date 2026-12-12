@@ -52,9 +52,9 @@ Anthropic), under the author's direction and review.
 | Field | File | Direct link once pushed |
 |---|---|---|
 | Thumbnail | `docs/images/thumbnail.png` (1280 × 720, 16:9 as required) | https://raw.githubusercontent.com/jonathandefraiteur/godot-md-preview/main/docs/images/thumbnail.png |
-| Screenshot | `docs/images/split.png` | https://raw.githubusercontent.com/jonathandefraiteur/godot-md-preview/main/docs/images/split.png |
-| Screenshot | `docs/images/diagrams.png` | https://raw.githubusercontent.com/jonathandefraiteur/godot-md-preview/main/docs/images/diagrams.png |
-| Screenshot | `docs/images/stacked.png` | https://raw.githubusercontent.com/jonathandefraiteur/godot-md-preview/main/docs/images/stacked.png |
+| Screenshot | `docs/images/split.png` (1920 × 1080) | https://raw.githubusercontent.com/jonathandefraiteur/godot-md-preview/main/docs/images/split.png |
+| Screenshot | `docs/images/diagrams.png` (1920 × 1080) | https://raw.githubusercontent.com/jonathandefraiteur/godot-md-preview/main/docs/images/diagrams.png |
+| Screenshot | `docs/images/stacked.png` (1920 × 1080) | https://raw.githubusercontent.com/jonathandefraiteur/godot-md-preview/main/docs/images/stacked.png |
 | Featured image | `docs/images/featured.png` (1920 × 1080) | https://raw.githubusercontent.com/jonathandefraiteur/godot-md-preview/main/docs/images/featured.png |
 
 The thumbnail and the featured image are drawn from `docs/images/thumbnail.html`
