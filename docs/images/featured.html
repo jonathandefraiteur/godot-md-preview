@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden}
+body{background:radial-gradient(1200px 800px at 85% 30%,#3b4a60 0%,#232b37 55%,#1b212b 100%);font-family:"Ubuntu Sans","Noto Sans",sans-serif;color:#e9eef4;position:relative}
+.left{position:absolute;left:120px;top:0;bottom:0;width:700px;display:flex;flex-direction:column;justify-content:center}
+.icon{width:120px;height:120px;margin-bottom:40px;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
+h1{font-size:86px;line-height:1.02;margin:0 0 30px;font-weight:800;letter-spacing:-1px}
+h1 .amp{color:#e3a857}
+p{font-size:34px;line-height:1.35;margin:0 0 44px;color:#c3cdd8}
+.chips{display:flex;flex-wrap:wrap;gap:16px}
+.chip{font-size:26px;padding:12px 22px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#e9eef4}
+.chip b{color:#7cc48a}
+.card{position:absolute;border-radius:16px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.14)}
+.card img{position:absolute;transform-origin:0 0}
+.editor{left:880px;top:96px;width:960px;height:768px}
+.editor img{left:-296px;top:-58px;transform:scale(.78)}
+.diagram{left:1270px;top:590px;width:520px;height:384px;background:#ececec}
+.diagram img{left:-380px;top:-204px;transform:scale(1.0)}
+.label{position:absolute;left:1230px;top:512px;font-size:24px;color:#c3cdd8;letter-spacing:.5px}
+</style></head><body>
+<div class="left">
+<img class="icon" src="icon.png">
+<h1>Markdown <span class="amp">&amp;</span> Mermaid Preview</h1>
+<p>Read and write your docs right in the Godot script editor, with every Mermaid diagram rendered live.</p>
+<div class="chips">
+<span class="chip"><b>✓</b> CommonMark compliant</span>
+<span class="chip"><b>✓</b> 22 Mermaid diagram types</span>
+<span class="chip"><b>✓</b> Split, stacked or preview only</span>
+<span class="chip"><b>✓</b> Godot 4.7 and 4.8</span>
+</div></div>
+<div class="card editor"><img src="split.png"></div>
+<div class="card diagram"><img src="diagrams.png"></div>
+</body></html>
