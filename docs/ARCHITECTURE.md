@@ -6,7 +6,8 @@ Godot opens `.md` files in the script editor as text files: `md` is part of
 the default `docks/filesystem/textfile_extensions` editor setting. The public
 API does not expose the path of an open text file nor a place for a side
 panel, so the plugin relies on the script editor's internal layout, observed
-in Godot 4.7.1:
+in Godot 4.7.1 (Godot 4.8 wraps it in a `DocumentEditorContainer` and puts the
+script list in a `DocumentList`):
 
 ```
 ScriptEditor
@@ -27,7 +28,10 @@ ScriptEditor
   children, so the panel is a third column of the existing split. No editor
   node is moved or reparented.
 
-All of this lives in `editor/script_editor_bridge.gd`. If the layout is not
+All of this lives in `editor/script_editor_bridge.gd`. It does not follow a
+fixed path: it looks for the `HSplitContainer` whose right column holds the
+`TabContainer`, whose left column holds an `ItemList` and whose parent holds
+the menu bar, which works in both 4.7 and 4.8. If the layout is not
 found, the plugin prints a warning and stays inactive instead of failing.
 `make smoke` checks the hook against the installed Godot version.
 
@@ -70,6 +74,36 @@ Mermaid) and stops after `idle_seconds` without work. A render takes about
 100 ms. Idle time is measured in real time, so it also works when Godot runs
 with `--fixed-fps`.
 
+## Parsing Markdown
+
+The parser follows the two-phase algorithm of the CommonMark spec, modelled on
+[commonmark.js](https://github.com/commonmark/commonmark.js), the reference
+implementation:
+
+1. `BlockParser` reads the document line by line and keeps the stack of open
+   blocks. Each line first continues the open container blocks (block quotes,
+   list items, fenced code…), then may start new blocks, then is added to the
+   innermost block as text. Link reference definitions are collected when a
+   paragraph closes. GitHub tables start when a paragraph line is followed by
+   a delimiter row with as many cells; task list markers are read from the
+   first paragraph of list items.
+2. `InlineParser` parses the text of paragraphs, headings and table cells:
+   code spans, autolinks, raw HTML, entities, then emphasis, strong emphasis,
+   strikethrough and links with the delimiter and bracket stacks of the spec.
+
+The result is a tree of `MdNode`. Link destinations are kept as written
+(unescaped, not percent-encoded), so `res://` paths stay usable. Each block
+knows its first and last source line, for scroll synchronisation later.
+
+`tests/unit/test_commonmark_spec.gd` runs the 652 examples of the CommonMark
+0.31.2 spec through a test-only HTML renderer (`tests/support/html_renderer.gd`)
+and expects every one to pass; GitHub extensions are checked against
+examples of the GFM spec. Parsing takes about 10 ms for a 14 KB document and
+50 ms for 70 KB.
+
+Not supported yet: GitHub extended autolinks (bare `www.` and `https://`
+links), footnotes.
+
 ## Components
 
 | File | Role |
@@ -79,7 +113,13 @@ with `--fixed-fps`.
 | `editor/markdown_document_tracker.gd` | Emits `document_shown`, `document_changed` (debounced) and `document_hidden` as the current file changes. |
 | `preview/preview_panel.gd` | Displays a document: raw text, and Mermaid blocks as images. Reuses diagram views across edits. |
 | `preview/diagram_view.gd` | One diagram: pending message, image fitted to the panel width, or error. |
-| `preview/fenced_block_splitter.gd` | Splits a document into text and Mermaid blocks. Temporary: replaced by the Markdown parser in step 3. |
+| `preview/fenced_block_splitter.gd` | Splits a document into text and Mermaid blocks. Temporary: replaced by the Markdown tree in step 4. |
+| `markdown/markdown_parser.gd` | Entry point: `parse(text) -> MdNode`. |
+| `markdown/md_node.gd` | Node of the Markdown tree: type, children and the fields of each type. |
+| `markdown/block_parser.gd` | Block structure, reference definitions, tables, task lists. |
+| `markdown/inline_parser.gd` | Inline structure. |
+| `markdown/table_rows.gd` | Splits table rows into cells and reads column alignments. |
+| `markdown/md_text.gd` | Backslash escapes, entities, link label normalisation. |
 | `mermaid/browser_locator.gd` | Finds the browser executable. |
 | `mermaid/devtools_browser.gd` | Starts, talks to and stops the headless browser. |
 | `mermaid/mermaid_page_script.gd` | Builds the JavaScript sent to the page. |
@@ -91,7 +131,7 @@ unless `MD_PREVIEW_SMOKE=1`, and is excluded from release archives.
 
 ## Open points
 
-- Minimum Godot version: 4.7 is the only one tested. The multi-child
+- Minimum Godot version: 4.7.1 and 4.8 are tested (`make check GODOT=...`). The multi-child
   `SplitContainer` it relies on may exist in earlier versions: to test.
 - Only tested on Linux with Google Chrome. Windows, macOS, Edge, Brave and
   Chromium are detected but not tried yet.

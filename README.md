@@ -4,8 +4,9 @@ Live preview of Markdown files beside the Godot script editor, with
 [Mermaid](https://mermaid.js.org/) diagrams rendered by the real Mermaid
 library: every diagram type, including Font Awesome icons (`fa:fa-anchor`).
 
-> **Status: early development.** The preview panel and Mermaid diagrams work.
-> Markdown itself is still shown as plain text.
+> **Status: early development.** The preview panel, Mermaid diagrams and the
+> Markdown parser work. The preview still shows Markdown as plain text until
+> step 4.
 
 ## Roadmap
 
@@ -13,13 +14,14 @@ library: every diagram type, including Font Awesome icons (`fa:fa-anchor`).
    and its unsaved edits.
 2. ✅ Mermaid diagrams, every diagram type, rendered by `mermaid.js` in the
    Chromium-based browser already installed, with a cache.
-3. Markdown parser (CommonMark and GitHub extensions).
+3. ✅ Markdown parser: CommonMark 0.31.2 (all 652 spec examples pass) and
+   GitHub tables, strikethrough and task lists.
 4. Rendering with Godot controls, matching the editor theme.
 5. Release on the Godot Asset Library.
 
 ## Requirements
 
-- Godot 4.7 or later (earlier 4.x versions untested).
+- Godot 4.7 or 4.8 (both tested; earlier 4.x versions untested).
 - For diagrams: a Chromium-based browser (Google Chrome, Chromium, Microsoft
   Edge or Brave). It is found automatically, or set its path in the editor
   settings. Without one, the preview shows a message in place of each

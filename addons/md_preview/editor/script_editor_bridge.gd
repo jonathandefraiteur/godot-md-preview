@@ -12,15 +12,18 @@ var _menu_bar: HBoxContainer
 
 func _init(script_editor: ScriptEditor) -> void:
 	_script_editor = script_editor
-	var main_box: VBoxContainer = _first_child_of_type(script_editor, "VBoxContainer") as VBoxContainer
-	if main_box == null:
-		return
-	_menu_bar = _first_child_of_type(main_box, "HBoxContainer") as HBoxContainer
-	_split = _first_child_of_type(main_box, "HSplitContainer") as HSplitContainer
-	if _split == null or _split.get_child_count() < 2:
-		return
-	_tabs = _first_descendant_of_type(_split.get_child(1), "TabContainer") as TabContainer
-	_script_list = _first_descendant_of_type(_split.get_child(0), "ItemList") as ItemList
+	for candidate: Node in script_editor.find_children("*", "HSplitContainer", true, false):
+		if candidate.get_child_count() < 2 or candidate.get_parent() == null:
+			continue
+		var tabs: TabContainer = _first_child_of_type(candidate.get_child(1), "TabContainer") as TabContainer
+		var script_list: ItemList = _first_descendant_of_type(candidate.get_child(0), "ItemList") as ItemList
+		var menu_bar: HBoxContainer = _first_child_of_type(candidate.get_parent(), "HBoxContainer") as HBoxContainer
+		if tabs != null and script_list != null and menu_bar != null:
+			_split = candidate as HSplitContainer
+			_tabs = tabs
+			_script_list = script_list
+			_menu_bar = menu_bar
+			return
 
 
 func is_supported() -> bool:
