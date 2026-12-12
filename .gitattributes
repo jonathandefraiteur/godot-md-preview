@@ -1,0 +1,7 @@
+/addons/md_preview_smoke export-ignore
+/samples export-ignore
+/docs export-ignore
+/Makefile export-ignore
+/project.godot export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore

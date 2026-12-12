@@ -1,0 +1,75 @@
+@tool
+extends RefCounted
+
+const MARKDOWN_EXTENSIONS: PackedStringArray = ["md", "markdown"]
+
+var _script_editor: ScriptEditor
+var _split: HSplitContainer
+var _tabs: TabContainer
+var _script_list: ItemList
+var _menu_bar: HBoxContainer
+
+
+func _init(script_editor: ScriptEditor) -> void:
+	_script_editor = script_editor
+	var main_box: VBoxContainer = _first_child_of_type(script_editor, "VBoxContainer") as VBoxContainer
+	if main_box == null:
+		return
+	_menu_bar = _first_child_of_type(main_box, "HBoxContainer") as HBoxContainer
+	_split = _first_child_of_type(main_box, "HSplitContainer") as HSplitContainer
+	if _split == null or _split.get_child_count() < 2:
+		return
+	_tabs = _first_descendant_of_type(_split.get_child(1), "TabContainer") as TabContainer
+	_script_list = _first_descendant_of_type(_split.get_child(0), "ItemList") as ItemList
+
+
+func is_supported() -> bool:
+	return _menu_bar != null and _split != null and _tabs != null and _script_list != null
+
+
+func split() -> HSplitContainer:
+	return _split
+
+
+func menu_bar() -> HBoxContainer:
+	return _menu_bar
+
+
+func tabs() -> TabContainer:
+	return _tabs
+
+
+func current_markdown_path() -> String:
+	var path: String = _current_path()
+	if MARKDOWN_EXTENSIONS.has(path.get_extension().to_lower()):
+		return path
+	return ""
+
+
+func current_code_edit() -> CodeEdit:
+	var current: ScriptEditorBase = _script_editor.get_current_editor()
+	if current == null:
+		return null
+	return current.get_base_editor() as CodeEdit
+
+
+func _current_path() -> String:
+	var tab_index: int = _tabs.current_tab
+	if tab_index < 0:
+		return ""
+	for item: int in _script_list.item_count:
+		if _script_list.get_item_metadata(item) == tab_index:
+			return _script_list.get_item_tooltip(item)
+	return ""
+
+
+func _first_child_of_type(parent: Node, type_name: String) -> Node:
+	for child: Node in parent.get_children():
+		if child.is_class(type_name):
+			return child
+	return null
+
+
+func _first_descendant_of_type(parent: Node, type_name: String) -> Node:
+	var found: Array[Node] = parent.find_children("*", type_name, true, false)
+	return found[0] if not found.is_empty() else null

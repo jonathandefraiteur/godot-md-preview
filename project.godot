@@ -1,0 +1,14 @@
+config_version=5
+
+[application]
+
+config/name="Markdown Preview (development)"
+config/features=PackedStringArray("4.7")
+
+[debug]
+
+gdscript/warnings/untyped_declaration=2
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/md_preview/plugin.cfg", "res://addons/md_preview_smoke/plugin.cfg")
